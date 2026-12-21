@@ -1,0 +1,20 @@
+# パスワードやAPIキーを入れるファイル(Gitに保存しない)
+.env
+.env.*
+!.env.example
+
+# 自動で作られるフォルダ・ファイル
+node_modules/
+dist/
+build/
+
+# Claude Code の個人設定
+.claude/settings.local.json
+
+# OSが勝手に作るファイル
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 企画資料(見るための資料なのでGitに保存しない)
+MY CLOSET.pdf

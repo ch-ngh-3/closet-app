@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- スマホの画面幅に合わせて表示する設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MY CLOSET</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <!-- 年月と、前月・次月のボタン -->
+    <header class="calendar-header">
+      <button id="prev-button" class="nav-button" aria-label="前の月">‹</button>
+      <h1 id="month-title"></h1>
+      <button id="next-button" class="nav-button" aria-label="次の月">›</button>
+    </header>
+
+    <!-- 曜日の見出し(日曜はじまり) -->
+    <div class="weekdays">
+      <div class="sunday">日</div>
+      <div>月</div>
+      <div>火</div>
+      <div>水</div>
+      <div>木</div>
+      <div>金</div>
+      <div class="saturday">土</div>
+    </div>
+
+    <!-- 日付のマス目はここに script.js が入れる -->
+    <div id="calendar-days" class="days"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
