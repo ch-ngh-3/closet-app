@@ -8,7 +8,25 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app">
+  <!-- ログイン画面(ログインしていないときだけ表示) -->
+  <main id="login-screen" class="app login" hidden>
+    <h1 class="login-title">MY CLOSET</h1>
+    <form id="login-form" class="login-form">
+      <label>
+        メールアドレス
+        <input id="login-email" type="email" autocomplete="email" required>
+      </label>
+      <label>
+        パスワード
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <button id="login-button" type="submit" class="primary-button">ログイン</button>
+      <p id="login-message" class="message" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- カレンダー画面(ログインしているときだけ表示) -->
+  <main id="calendar-screen" class="app" hidden>
     <!-- 年月と、前月・次月のボタン -->
     <header class="calendar-header">
       <button id="prev-button" class="nav-button" aria-label="前の月">‹</button>
@@ -29,8 +47,15 @@
 
     <!-- 日付のマス目はここに script.js が入れる -->
     <div id="calendar-days" class="days"></div>
+
+    <button id="logout-button" class="text-button">ログアウト</button>
   </main>
 
+  <!-- Supabase のライブラリ(インストールせずにネットから読み込む) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- 接続情報(Git には保存しないファイル) -->
+  <script src="config.js"></script>
   <script src="script.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

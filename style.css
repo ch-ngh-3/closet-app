@@ -78,6 +78,73 @@ body {
   color: #3b6fd6;
 }
 
+/* ---------- ログイン画面 ---------- */
+.login {
+  padding-top: 80px;
+}
+
+.login-title {
+  margin: 0 0 32px;
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: 0.1em;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.login-form input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cccccc;
+  border-radius: 8px;
+  font-size: 16px; /* 16px未満だとiPhoneで勝手に拡大されるため */
+}
+
+.primary-button {
+  height: 48px;
+  border: none;
+  border-radius: 8px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.5;
+}
+
+/* エラーなどのお知らせ */
+.message {
+  min-height: 1.5em;
+  margin: 0;
+  color: #d64545;
+  font-size: 14px;
+}
+
+/* ログアウトのような控えめなボタン */
+.text-button {
+  display: block;
+  margin: 24px auto 0;
+  border: none;
+  background: none;
+  color: #777777;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* 今日の日付の目印 */
 .day.today {
   background: #222222;

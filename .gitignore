@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+config.js
 
 # 自動で作られるフォルダ・ファイル
 node_modules/
