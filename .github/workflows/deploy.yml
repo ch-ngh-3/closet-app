@@ -1,0 +1,56 @@
+# main にコードが送られるたびに、アプリを GitHub Pages に自動で公開する設定
+#
+# Supabase の接続情報は、コードには書かずに GitHub に保存しておき(Settings → Secrets and variables
+# → Actions → Variables の SUPABASE_URL と SUPABASE_KEY)、公開するときに config.js を作る。
+
+name: GitHub Pages に公開
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # GitHub の画面から手動でも実行できるようにする
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 公開作業が同時に2つ走らないようにする
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: コードを取り出す
+        uses: actions/checkout@v5
+
+      - name: 公開するファイルを集めて config.js を作る
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Variables に SUPABASE_URL と SUPABASE_KEY が登録されていません"
+            exit 1
+          fi
+          mkdir _site
+          cp index.html style.css script.js auth.js record.js _site/
+          printf 'const SUPABASE_URL = "%s";\nconst SUPABASE_KEY = "%s";\n' "$SUPABASE_URL" "$SUPABASE_KEY" > _site/config.js
+
+      - name: Pages の準備
+        uses: actions/configure-pages@v5
+
+      - name: 公開するファイルをまとめる
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: 公開する
+        id: deployment
+        uses: actions/deploy-pages@v4
