@@ -51,11 +51,41 @@
     <button id="logout-button" class="text-button">ログアウト</button>
   </main>
 
+  <!-- 記録パネル(日付をタップしたときに下から出てくる) -->
+  <div id="record-panel" class="sheet-backdrop" hidden>
+    <section class="sheet" role="dialog" aria-labelledby="record-title">
+      <header class="sheet-header">
+        <h2 id="record-title"></h2>
+        <button id="record-close" class="nav-button" aria-label="閉じる">×</button>
+      </header>
+
+      <!-- 写真:枠をタップすると写真を選べる(スマホならカメラも使える) -->
+      <label class="photo-picker">
+        <input id="photo-input" type="file" accept="image/*" hidden>
+        <img id="photo-preview" alt="その日の服の写真" hidden>
+        <span id="photo-placeholder">タップして写真を選ぶ</span>
+      </label>
+
+      <label class="memo-label">
+        メモ
+        <textarea id="memo-input" rows="3" maxlength="500" placeholder="どこに行ったか、着心地など"></textarea>
+      </label>
+
+      <p id="record-message" class="message" role="alert"></p>
+
+      <div class="sheet-buttons">
+        <button id="record-save" class="primary-button">保存</button>
+        <button id="record-delete" class="text-button danger" hidden>この日の記録を削除</button>
+      </div>
+    </section>
+  </div>
+
   <!-- Supabase のライブラリ(インストールせずにネットから読み込む) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- 接続情報(Git には保存しないファイル) -->
   <script src="config.js"></script>
   <script src="script.js"></script>
   <script src="auth.js"></script>
+  <script src="record.js"></script>
 </body>
 </html>

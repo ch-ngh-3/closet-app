@@ -9,6 +9,13 @@ const today = new Date();
 let currentYear = today.getFullYear();
 let currentMonth = today.getMonth();
 
+// 年・月・日を、データベースで使う "2026-12-22" の形の文字にする
+function toDateString(year, month, date) {
+  const mm = String(month + 1).padStart(2, "0");
+  const dd = String(date).padStart(2, "0");
+  return `${year}-${mm}-${dd}`;
+}
+
 // 指定した年・月のカレンダーを表示する
 function showMonth(year, month) {
   monthTitle.textContent = `${year}年${month + 1}月`;
@@ -24,11 +31,14 @@ function showMonth(year, month) {
     calendarDays.appendChild(empty);
   }
 
-  // 日付のマス
+  // 日付のマス(タップすると記録パネルが開くボタン)
   for (let date = 1; date <= daysInMonth; date++) {
-    const cell = document.createElement("div");
+    const cell = document.createElement("button");
     cell.className = "day";
     cell.textContent = date;
+
+    const dateString = toDateString(year, month, date);
+    cell.addEventListener("click", () => openRecordPanel(dateString)); // record.js にある
 
     const weekday = (firstWeekday + date - 1) % 7;
     if (weekday === 0) cell.classList.add("sunday");

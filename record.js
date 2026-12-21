@@ -1,0 +1,232 @@
+// 記録パネル:その日の写真とメモを読み込む・保存する・削除する
+
+const PHOTO_BUCKET = "outfit-photos"; // Supabase の写真置き場の名前
+const PHOTO_MAX_SIZE = 1080; // 写真の長い辺をこのピクセル数まで縮める
+const PHOTO_QUALITY = 0.7; // JPEG の画質(0〜1)
+
+const recordPanel = document.getElementById("record-panel");
+const recordTitle = document.getElementById("record-title");
+const recordClose = document.getElementById("record-close");
+const photoInput = document.getElementById("photo-input");
+const photoPreview = document.getElementById("photo-preview");
+const photoPlaceholder = document.getElementById("photo-placeholder");
+const memoInput = document.getElementById("memo-input");
+const recordMessage = document.getElementById("record-message");
+const recordSave = document.getElementById("record-save");
+const recordDelete = document.getElementById("record-delete");
+
+let openDate = null; // いま開いている日付("2026-12-22" の形)
+let savedRecord = null; // その日の保存済みの記録(なければ null)
+let newPhoto = null; // 新しく選んだ写真(圧縮済み)。選んでいなければ null
+let loadCount = 0; // 読み込みの順番を見分ける番号(素早く別の日を開いたとき用)
+
+// ---------- 写真の圧縮 ----------
+
+// 選んだ写真を、長い辺 1080px・JPEG に縮めて返す
+async function compressImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode(); // 写真の読み込みが終わるまで待つ
+
+    const scale = Math.min(1, PHOTO_MAX_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", PHOTO_QUALITY));
+  } finally {
+    URL.revokeObjectURL(url); // 一時的に使った場所を片付ける
+  }
+}
+
+// ---------- 画面の表示 ----------
+
+function showPhoto(src) {
+  photoPreview.src = src;
+  photoPreview.hidden = false;
+  photoPlaceholder.hidden = true;
+}
+
+function clearPhoto() {
+  photoPreview.removeAttribute("src");
+  photoPreview.hidden = true;
+  photoPlaceholder.hidden = false;
+}
+
+// "2026-12-22" → "12月22日(火)"
+function toTitle(dateString) {
+  const [year, month, date] = dateString.split("-").map(Number);
+  const weekday = "日月火水木金土"[new Date(year, month - 1, date).getDay()];
+  return `${month}月${date}日(${weekday})の記録`;
+}
+
+// ボタンを押せる・押せないを切り替える(保存中に2回押されないように)
+function setBusy(isBusy) {
+  recordSave.disabled = isBusy;
+  recordDelete.disabled = isBusy;
+}
+
+// ---------- パネルを開く・閉じる ----------
+
+// 日付のマスをタップしたときに script.js から呼ばれる
+async function openRecordPanel(dateString) {
+  openDate = dateString;
+  savedRecord = null;
+  newPhoto = null;
+  photoInput.value = "";
+  memoInput.value = "";
+  clearPhoto();
+  recordDelete.hidden = true;
+  recordTitle.textContent = toTitle(dateString);
+  recordMessage.textContent = "読み込み中…";
+  recordPanel.hidden = false;
+
+  const myLoad = ++loadCount;
+  const { data, error } = await supabaseClient
+    .from("outfits")
+    .select("*")
+    .eq("worn_on", dateString)
+    .maybeSingle(); // 0件なら null、1件ならその記録
+
+  if (myLoad !== loadCount) return; // 途中で別の日が開かれたら、この結果は使わない
+  if (error) {
+    recordMessage.textContent = `読み込めませんでした(${error.message})`;
+    return;
+  }
+
+  recordMessage.textContent = "";
+  if (!data) return; // まだ記録がない日
+
+  savedRecord = data;
+  memoInput.value = data.memo;
+  recordDelete.hidden = false;
+
+  if (data.photo_path) {
+    // 非公開の写真なので、1時間だけ見られる特別なURLをもらって表示する
+    const { data: signed, error: urlError } = await supabaseClient.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrl(data.photo_path, 60 * 60);
+    if (myLoad !== loadCount || newPhoto) return;
+    if (urlError) {
+      recordMessage.textContent = "写真を読み込めませんでした。";
+    } else {
+      showPhoto(signed.signedUrl);
+    }
+  }
+}
+
+function closeRecordPanel() {
+  recordPanel.hidden = true;
+  openDate = null;
+  loadCount++; // 読み込み途中の結果を捨てる
+}
+
+// ---------- 写真を選んだとき ----------
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+
+  recordMessage.textContent = "写真を圧縮しています…";
+  try {
+    newPhoto = await compressImage(file);
+    showPhoto(URL.createObjectURL(newPhoto));
+    recordMessage.textContent = "";
+  } catch {
+    newPhoto = null;
+    recordMessage.textContent = "この写真の形式は読み込めませんでした。別の写真を選んでください。";
+  }
+});
+
+// ---------- 保存 ----------
+
+recordSave.addEventListener("click", async () => {
+  const memo = memoInput.value.trim();
+  if (!newPhoto && !savedRecord?.photo_path && memo === "") {
+    recordMessage.textContent = "写真かメモを入れてください。";
+    return;
+  }
+
+  setBusy(true);
+  recordMessage.textContent = "保存しています…";
+
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) {
+    recordMessage.textContent = "ログインが切れています。もう一度ログインしてください。";
+    setBusy(false);
+    return;
+  }
+  const userId = session.user.id;
+  const oldPhotoPath = savedRecord?.photo_path ?? null;
+  let photoPath = oldPhotoPath;
+
+  // 1. 新しい写真があれば、写真置き場に置く
+  //    名前に時刻を入れて、差し替えたときに古い写真が表示され続けないようにする
+  if (newPhoto) {
+    photoPath = `${userId}/${openDate}-${Date.now()}.jpg`;
+    const { error } = await supabaseClient.storage
+      .from(PHOTO_BUCKET)
+      .upload(photoPath, newPhoto, { contentType: "image/jpeg" });
+    if (error) {
+      recordMessage.textContent = `写真を保存できませんでした(${error.message})`;
+      setBusy(false);
+      return;
+    }
+  }
+
+  // 2. 表に記録を保存する(その日の記録がすでにあれば上書き)
+  const { error } = await supabaseClient
+    .from("outfits")
+    .upsert(
+      { user_id: userId, worn_on: openDate, memo: memo, photo_path: photoPath },
+      { onConflict: "user_id,worn_on" }
+    );
+  if (error) {
+    recordMessage.textContent = `記録を保存できませんでした(${error.message})`;
+    setBusy(false);
+    return;
+  }
+
+  // 3. 写真を差し替えた場合は、古い写真を片付ける
+  if (newPhoto && oldPhotoPath) {
+    await supabaseClient.storage.from(PHOTO_BUCKET).remove([oldPhotoPath]);
+  }
+
+  setBusy(false);
+  closeRecordPanel();
+});
+
+// ---------- 削除 ----------
+
+recordDelete.addEventListener("click", async () => {
+  if (!savedRecord) return;
+  if (!confirm("この日の記録(写真とメモ)を削除しますか?元に戻せません。")) return;
+
+  setBusy(true);
+  recordMessage.textContent = "削除しています…";
+
+  const { error } = await supabaseClient.from("outfits").delete().eq("id", savedRecord.id);
+  if (error) {
+    recordMessage.textContent = `削除できませんでした(${error.message})`;
+    setBusy(false);
+    return;
+  }
+  if (savedRecord.photo_path) {
+    await supabaseClient.storage.from(PHOTO_BUCKET).remove([savedRecord.photo_path]);
+  }
+
+  setBusy(false);
+  closeRecordPanel();
+});
+
+// ---------- 閉じる ----------
+
+recordClose.addEventListener("click", closeRecordPanel);
+
+// パネルの外(暗いところ)をタップしても閉じる
+recordPanel.addEventListener("click", (event) => {
+  if (event.target === recordPanel) closeRecordPanel();
+});
