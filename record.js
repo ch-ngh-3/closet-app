@@ -2,7 +2,9 @@
 
 const PHOTO_BUCKET = "outfit-photos"; // Supabase の写真置き場の名前
 const PHOTO_MAX_SIZE = 1080; // 写真の長い辺をこのピクセル数まで縮める
+const THUMB_MAX_SIZE = 240; // カレンダーのマス用の小さい写真の長い辺
 const PHOTO_QUALITY = 0.7; // JPEG の画質(0〜1)
+const URL_LIFETIME = 60 * 60 * 24; // 写真を見るための特別なURLの有効期間(秒)=1日
 
 const recordPanel = document.getElementById("record-panel");
 const recordTitle = document.getElementById("record-title");
@@ -18,19 +20,20 @@ const recordDelete = document.getElementById("record-delete");
 let openDate = null; // いま開いている日付("2026-12-22" の形)
 let savedRecord = null; // その日の保存済みの記録(なければ null)
 let newPhoto = null; // 新しく選んだ写真(圧縮済み)。選んでいなければ null
+let newThumb = null; // 新しく選んだ写真の小さい版(カレンダーのマス用)
 let loadCount = 0; // 読み込みの順番を見分ける番号(素早く別の日を開いたとき用)
 
 // ---------- 写真の圧縮 ----------
 
-// 選んだ写真を、長い辺 1080px・JPEG に縮めて返す
-async function compressImage(file) {
+// 選んだ写真を、長い辺が maxSize ピクセルの JPEG に縮めて返す
+async function compressImage(file, maxSize) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode(); // 写真の読み込みが終わるまで待つ
 
-    const scale = Math.min(1, PHOTO_MAX_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
@@ -40,6 +43,62 @@ async function compressImage(file) {
   } finally {
     URL.revokeObjectURL(url); // 一時的に使った場所を片付ける
   }
+}
+
+// ---------- 写真の場所とURL ----------
+
+// 写真の場所から、小さい版の場所を作る("…/2026-12-22-123.jpg" → "…/2026-12-22-123-thumb.jpg")
+function thumbPathOf(photoPath) {
+  return photoPath.replace(/\.jpg$/, "-thumb.jpg");
+}
+
+// 一度もらった特別なURLを覚えておく(月を行き来するたびに写真を取り直さないため)
+const photoUrlCache = new Map();
+
+// 写真の場所のリストを渡すと、「場所 → 見るためのURL」の対応表を返す
+async function getPhotoUrls(paths) {
+  const missing = paths.filter((path) => !photoUrlCache.has(path));
+  if (missing.length > 0) {
+    const { data, error } = await supabaseClient.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrls(missing, URL_LIFETIME);
+    if (!error) {
+      for (const item of data) {
+        if (!item.error) photoUrlCache.set(item.path, item.signedUrl);
+      }
+    }
+  }
+  return photoUrlCache;
+}
+
+// ログアウトしたときに、覚えたURLを忘れる
+function clearPhotoUrlCache() {
+  photoUrlCache.clear();
+}
+
+// その月の記録をまとめて読み込む(カレンダーのマスに写真を出すため。script.js から呼ばれる)
+// 返す形:[{ date: "2026-12-22", hasMemo: true, thumbUrl: "https://…" または null }, …]
+async function fetchMonthRecords(year, month) {
+  if (!supabaseClient) return [];
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) return []; // ログインしていなければ何も出さない
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const { data, error } = await supabaseClient
+    .from("outfits")
+    .select("worn_on, memo, photo_path")
+    .gte("worn_on", toDateString(year, month, 1))
+    .lte("worn_on", toDateString(year, month, daysInMonth));
+  if (error) return [];
+
+  const thumbPaths = data.filter((r) => r.photo_path).map((r) => thumbPathOf(r.photo_path));
+  const urls = await getPhotoUrls(thumbPaths);
+
+  return data.map((r) => ({
+    date: r.worn_on,
+    hasMemo: r.memo !== "",
+    thumbUrl: r.photo_path ? urls.get(thumbPathOf(r.photo_path)) ?? null : null,
+  }));
 }
 
 // ---------- 画面の表示 ----------
@@ -76,6 +135,7 @@ async function openRecordPanel(dateString) {
   openDate = dateString;
   savedRecord = null;
   newPhoto = null;
+  newThumb = null;
   photoInput.value = "";
   memoInput.value = "";
   clearPhoto();
@@ -105,15 +165,13 @@ async function openRecordPanel(dateString) {
   recordDelete.hidden = false;
 
   if (data.photo_path) {
-    // 非公開の写真なので、1時間だけ見られる特別なURLをもらって表示する
-    const { data: signed, error: urlError } = await supabaseClient.storage
-      .from(PHOTO_BUCKET)
-      .createSignedUrl(data.photo_path, 60 * 60);
+    // 非公開の写真なので、期限つきの特別なURLをもらって表示する
+    const urls = await getPhotoUrls([data.photo_path]);
     if (myLoad !== loadCount || newPhoto) return;
-    if (urlError) {
-      recordMessage.textContent = "写真を読み込めませんでした。";
+    if (urls.has(data.photo_path)) {
+      showPhoto(urls.get(data.photo_path));
     } else {
-      showPhoto(signed.signedUrl);
+      recordMessage.textContent = "写真を読み込めませんでした。";
     }
   }
 }
@@ -132,11 +190,13 @@ photoInput.addEventListener("change", async () => {
 
   recordMessage.textContent = "写真を圧縮しています…";
   try {
-    newPhoto = await compressImage(file);
+    newPhoto = await compressImage(file, PHOTO_MAX_SIZE);
+    newThumb = await compressImage(file, THUMB_MAX_SIZE);
     showPhoto(URL.createObjectURL(newPhoto));
     recordMessage.textContent = "";
   } catch {
     newPhoto = null;
+    newThumb = null;
     recordMessage.textContent = "この写真の形式は読み込めませんでした。別の写真を選んでください。";
   }
 });
@@ -163,13 +223,17 @@ recordSave.addEventListener("click", async () => {
   const oldPhotoPath = savedRecord?.photo_path ?? null;
   let photoPath = oldPhotoPath;
 
-  // 1. 新しい写真があれば、写真置き場に置く
+  // 1. 新しい写真があれば、写真置き場に置く(普通の大きさと、マス用の小さい版の2つ)
   //    名前に時刻を入れて、差し替えたときに古い写真が表示され続けないようにする
   if (newPhoto) {
     photoPath = `${userId}/${openDate}-${Date.now()}.jpg`;
-    const { error } = await supabaseClient.storage
-      .from(PHOTO_BUCKET)
-      .upload(photoPath, newPhoto, { contentType: "image/jpeg" });
+    const bucket = supabaseClient.storage.from(PHOTO_BUCKET);
+    const options = { contentType: "image/jpeg" };
+    const { error: photoError } = await bucket.upload(photoPath, newPhoto, options);
+    const { error: thumbError } = photoError
+      ? { error: null }
+      : await bucket.upload(thumbPathOf(photoPath), newThumb, options);
+    const error = photoError ?? thumbError;
     if (error) {
       recordMessage.textContent = `写真を保存できませんでした(${error.message})`;
       setBusy(false);
@@ -190,13 +254,14 @@ recordSave.addEventListener("click", async () => {
     return;
   }
 
-  // 3. 写真を差し替えた場合は、古い写真を片付ける
+  // 3. 写真を差し替えた場合は、古い写真(普通の大きさと小さい版)を片付ける
   if (newPhoto && oldPhotoPath) {
-    await supabaseClient.storage.from(PHOTO_BUCKET).remove([oldPhotoPath]);
+    await supabaseClient.storage.from(PHOTO_BUCKET).remove([oldPhotoPath, thumbPathOf(oldPhotoPath)]);
   }
 
   setBusy(false);
   closeRecordPanel();
+  refreshCalendar(); // マスの写真を新しくする(script.js にある)
 });
 
 // ---------- 削除 ----------
@@ -215,11 +280,13 @@ recordDelete.addEventListener("click", async () => {
     return;
   }
   if (savedRecord.photo_path) {
-    await supabaseClient.storage.from(PHOTO_BUCKET).remove([savedRecord.photo_path]);
+    const path = savedRecord.photo_path;
+    await supabaseClient.storage.from(PHOTO_BUCKET).remove([path, thumbPathOf(path)]);
   }
 
   setBusy(false);
   closeRecordPanel();
+  refreshCalendar(); // マスの写真を消す(script.js にある)
 });
 
 // ---------- 閉じる ----------

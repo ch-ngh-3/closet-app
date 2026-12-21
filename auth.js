@@ -52,6 +52,17 @@ function startAuth() {
   // ログイン・ログアウトが起きるたび(ページを開いたときも)に画面を切り替える
   supabaseClient.auth.onAuthStateChange((event, session) => {
     showScreen(session !== null);
+    if (event === "SIGNED_OUT") clearPhotoUrlCache(); // record.js にある
+
+    // ログインした・ログアウトしたときは、カレンダーの写真を出し直す
+    // ・この中で Supabase を待つと固まることがあるので、少しあとで実行する
+    // ・ページを開いた直後は script.js がまだ読み込まれていないことがある。
+    //   その場合は script.js が読み込まれたときに自分でカレンダーを表示するので、ここでは何もしない
+    if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "SIGNED_OUT") {
+      setTimeout(() => {
+        if (typeof refreshCalendar === "function") refreshCalendar(); // script.js にある
+      }, 0);
+    }
   });
 
   // ログインボタンを押したとき

@@ -16,10 +16,13 @@ function toDateString(year, month, date) {
   return `${year}-${mm}-${dd}`;
 }
 
+let renderCount = 0; // 表示の順番を見分ける番号(素早く月を切り替えたとき用)
+
 // 指定した年・月のカレンダーを表示する
-function showMonth(year, month) {
+async function showMonth(year, month) {
   monthTitle.textContent = `${year}年${month + 1}月`;
   calendarDays.innerHTML = ""; // 前に表示していたマスを消す
+  const cells = new Map(); // "2026-12-22" → その日のマス
 
   const firstWeekday = new Date(year, month, 1).getDay(); // 1日の曜日(0=日曜)
   const daysInMonth = new Date(year, month + 1, 0).getDate(); // その月の日数(翌月の0日=今月の最終日)
@@ -35,10 +38,15 @@ function showMonth(year, month) {
   for (let date = 1; date <= daysInMonth; date++) {
     const cell = document.createElement("button");
     cell.className = "day";
-    cell.textContent = date;
+
+    const number = document.createElement("span");
+    number.className = "day-number";
+    number.textContent = date;
+    cell.appendChild(number);
 
     const dateString = toDateString(year, month, date);
     cell.addEventListener("click", () => openRecordPanel(dateString)); // record.js にある
+    cells.set(dateString, cell);
 
     const weekday = (firstWeekday + date - 1) % 7;
     if (weekday === 0) cell.classList.add("sunday");
@@ -52,6 +60,32 @@ function showMonth(year, month) {
 
     calendarDays.appendChild(cell);
   }
+
+  // 記録がある日のマスに、写真の小さい版(写真がなくメモだけなら点)を出す
+  const myRender = ++renderCount;
+  const records = await fetchMonthRecords(year, month); // record.js にある
+  if (myRender !== renderCount) return; // 読み込み中に別の月へ移っていたら何もしない
+
+  for (const record of records) {
+    const cell = cells.get(record.date);
+    if (!cell) continue;
+    if (record.thumbUrl) {
+      const photo = document.createElement("img");
+      photo.className = "day-photo";
+      photo.src = record.thumbUrl;
+      photo.alt = "";
+      cell.appendChild(photo);
+    } else if (record.hasMemo) {
+      const dot = document.createElement("span");
+      dot.className = "day-memo-dot";
+      cell.appendChild(dot);
+    }
+  }
+}
+
+// いま表示している月を表示し直す(保存・削除・ログインのあとに呼ばれる)
+function refreshCalendar() {
+  showMonth(currentYear, currentMonth);
 }
 
 // 月を ±1 する。new Date に任せると「12月の次は翌年1月」も自動で計算してくれる
