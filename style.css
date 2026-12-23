@@ -407,25 +407,42 @@ button.day.saturday .day-number {
 }
 
 /* ---------- ログイン画面(紫のクローゼットの扉) ---------- */
+/* 扉を開く動きの時間(auth.js の DOOR_OPEN_MS と合わせる)
+   1. 文字が消える(0〜0.25秒) 2. 扉が回る(0.15〜1.05秒) 3. まわりの紫が消える(0.6〜1.0秒) */
 .login-screen {
   position: fixed;
+  z-index: 30; /* 記録パネルやタブバーより手前 */
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: radial-gradient(ellipse at center, #6E5C7E 0%, var(--purple) 55%, #463753 100%);
 }
 
-/* 観音開きの扉:左右2枚 */
+/* 扉のまわりの紫(開くときに消えて、後ろのカレンダーが見えるようにする) */
+.login-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #6E5C7E 0%, var(--purple) 55%, #463753 100%);
+  transition: opacity 0.4s ease 0.6s;
+}
+
+.login-screen.opening::before {
+  opacity: 0;
+}
+
+/* 観音開きの扉:左右2枚。perspective で奥行きをつけて、回転を立体的に見せる */
 .door {
   position: absolute;
   inset: calc(20px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
   display: flex;
   gap: 6px;
+  perspective: 1400px;
 }
 
 .door-leaf {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -433,7 +450,33 @@ button.day.saturday .day-number {
   padding: 14px;
   border: 3px solid var(--gold);
   border-radius: 12px;
+  background: linear-gradient(160deg, #6E5C7E, var(--purple) 60%, #4F405E);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.25);
+  backface-visibility: hidden; /* 回って裏返った扉は見せない */
+  transition:
+    transform 0.9s cubic-bezier(0.55, 0, 0.3, 1) 0.15s,
+    opacity 0.3s ease 0.75s;
+}
+
+/* 左の扉は左端、右の扉は右端を軸にして回る */
+.door-leaf.left {
+  transform-origin: left center;
+}
+
+.door-leaf.right {
+  transform-origin: right center;
+}
+
+.login-screen.opening .door-leaf {
+  opacity: 0;
+}
+
+.login-screen.opening .door-leaf.left {
+  transform: rotateY(-105deg);
+}
+
+.login-screen.opening .door-leaf.right {
+  transform: rotateY(105deg);
 }
 
 /* 扉の中の、上下2つの飾りの枠 */
@@ -455,12 +498,12 @@ button.day.saturday .day-number {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
-.door-knob.left {
-  left: calc(50% - 22px);
+.door-leaf.left .door-knob {
+  right: 8px;
 }
 
-.door-knob.right {
-  left: calc(50% + 8px);
+.door-leaf.right .door-knob {
+  left: 8px;
 }
 
 /* 扉の上にのせる文字とログイン欄 */
@@ -468,6 +511,49 @@ button.day.saturday .day-number {
   position: relative;
   width: min(320px, calc(100% - 56px));
   text-align: center;
+  transition: opacity 0.25s ease;
+}
+
+.login-screen.opening .login-content {
+  opacity: 0;
+}
+
+/* 「タップで開く」扉では、文字を少し上にずらして取っ手と重ならないようにする */
+.login-screen.tap .login-content {
+  margin-bottom: 30vh;
+}
+
+/* 「Tap to open」:ゆっくり明るさが変わって、タップできることを知らせる */
+.tap-to-open {
+  margin-top: 8px;
+  padding: 12px 20px;
+  border: none;
+  background: none;
+  color: #EADFC6;
+  font-family: inherit;
+  font-size: 15px;
+  font-style: italic;
+  cursor: pointer;
+  animation: tap-hint 2.2s ease-in-out infinite;
+}
+
+@keyframes tap-hint {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* 「視差効果を減らす」がオンの人には、動きをなくす */
+@media (prefers-reduced-motion: reduce) {
+  .login-screen::before,
+  .door-leaf,
+  .login-content {
+    transition: none;
+  }
+
+  .tap-to-open {
+    animation: none;
+  }
 }
 
 .login-title {

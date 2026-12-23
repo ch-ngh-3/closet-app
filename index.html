@@ -18,17 +18,22 @@
 <body>
   <!-- ログイン画面(ログインしていないときだけ表示):紫のクローゼットの扉 -->
   <main id="login-screen" class="login-screen" hidden>
-    <!-- 扉の絵(飾りなので読み上げない) -->
+    <!-- 扉の絵(飾りなので読み上げない)。取っ手は扉と一緒に回るように、それぞれの扉の中に入れる -->
     <div class="door" aria-hidden="true">
-      <div class="door-leaf"><span class="door-panel"></span><span class="door-panel"></span></div>
-      <div class="door-leaf"><span class="door-panel"></span><span class="door-panel"></span></div>
-      <span class="door-knob left"></span>
-      <span class="door-knob right"></span>
+      <div class="door-leaf left">
+        <span class="door-panel"></span><span class="door-panel"></span><span class="door-knob"></span>
+      </div>
+      <div class="door-leaf right">
+        <span class="door-panel"></span><span class="door-panel"></span><span class="door-knob"></span>
+      </div>
     </div>
 
     <div class="login-content">
       <h1 class="login-title">MY CLOSET</h1>
-      <p class="login-tagline">Open your closet…</p>
+      <p id="login-tagline" class="login-tagline">Open your closet…</p>
+
+      <!-- ログイン済みのときだけ出す(扉のどこをタップしても開く) -->
+      <button id="tap-to-open" class="tap-to-open" hidden>Tap to open your closet…</button>
 
       <form id="login-form" class="login-card">
         <label>

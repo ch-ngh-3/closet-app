@@ -8,19 +8,58 @@ const loginPassword = document.getElementById("login-password");
 const loginButton = document.getElementById("login-button");
 const loginMessage = document.getElementById("login-message");
 const logoutButton = document.getElementById("logout-button");
+const loginTagline = document.getElementById("login-tagline");
+const tapToOpen = document.getElementById("tap-to-open");
+
+const DOOR_OPEN_MS = 1100; // 扉が開ききるまでの時間(style.css の動きと合わせる)
 
 // Supabase につなぐための窓口(ほかのファイルからも使う)
 let supabaseClient = null;
 
-// ログインしているかどうかで、表示する画面を切り替える
-function showScreen(isLoggedIn) {
-  loginScreen.hidden = isLoggedIn;
-  calendarScreen.hidden = !isLoggedIn;
+// 扉の状態:"form"(ログイン欄つき)・"tap"(タップで開く)・null(開いていてカレンダーが見えている)
+let doorMode = null;
+
+// 扉を閉じた状態で表示する
+function showDoor(mode) {
+  doorMode = mode;
+  loginScreen.classList.remove("opening");
+  loginScreen.classList.toggle("tap", mode === "tap");
+  loginScreen.hidden = false;
+  loginForm.hidden = mode !== "form";
+  loginTagline.hidden = mode !== "form";
+  tapToOpen.hidden = mode !== "tap";
+  // ログイン済みなら、扉の後ろでカレンダーを先に表示しておく(開いたときにすぐ見えるように)
+  calendarScreen.hidden = mode !== "tap";
 }
+
+// 扉を開いて、後ろのカレンダーを見せる
+function openDoor() {
+  if (doorMode === null) return; // もう開いている
+  doorMode = null;
+  calendarScreen.hidden = false;
+
+  // 「視差効果を減らす」がオンなら、動かさずにすぐ消す
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    loginScreen.hidden = true;
+    return;
+  }
+
+  loginScreen.classList.add("opening"); // style.css の動きが始まる
+  setTimeout(() => {
+    if (doorMode !== null) return; // 開いている途中でログアウトされたら何もしない
+    loginScreen.hidden = true;
+    loginScreen.classList.remove("opening");
+  }, DOOR_OPEN_MS);
+}
+
+// ログイン済みのときは、扉のどこをタップしても開く
+loginScreen.addEventListener("click", () => {
+  if (doorMode === "tap") openDoor();
+});
 
 // うまく動かないときに、原因をログイン画面に表示する
 function showSetupProblem(text) {
-  showScreen(false);
+  showDoor("form");
   loginMessage.textContent = text;
   loginButton.disabled = true;
 }
@@ -51,8 +90,17 @@ function startAuth() {
 
   // ログイン・ログアウトが起きるたび(ページを開いたときも)に画面を切り替える
   supabaseClient.auth.onAuthStateChange((event, session) => {
-    showScreen(session !== null);
-    if (event === "SIGNED_OUT") clearPhotoUrlCache(); // record.js にある
+    if (event === "INITIAL_SESSION") {
+      // アプリを開いたとき:ログイン済みなら「タップで開く」扉、まだならログイン欄つきの扉
+      showDoor(session ? "tap" : "form");
+    } else if (event === "SIGNED_IN") {
+      // ログイン欄からログインできたら、そのまま扉を開く
+      // (ログイン中にも SIGNED_IN が届くことがあるので、ログイン欄を出しているときだけ)
+      if (doorMode === "form") openDoor();
+    } else if (event === "SIGNED_OUT") {
+      clearPhotoUrlCache(); // record.js にある
+      showDoor("form");
+    }
 
     // ログインした・ログアウトしたときは、カレンダーの写真を出し直す
     // ・この中で Supabase を待つと固まることがあるので、少しあとで実行する
