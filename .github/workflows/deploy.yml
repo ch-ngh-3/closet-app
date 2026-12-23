@@ -40,7 +40,8 @@ jobs:
             exit 1
           fi
           mkdir _site
-          cp index.html style.css script.js auth.js record.js _site/
+          cp index.html style.css script.js auth.js record.js manifest.json _site/
+          cp -r icons _site/
           printf 'const SUPABASE_URL = "%s";\nconst SUPABASE_KEY = "%s";\n' "$SUPABASE_URL" "$SUPABASE_KEY" > _site/config.js
 
       - name: Pages の準備
