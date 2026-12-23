@@ -1,72 +1,162 @@
+/* ============================================================
+   MY CLOSET の見た目(PDF の Figma デザインに合わせた色)
+   ============================================================ */
+
+/* よく使う色をまとめて名前をつけておく(CSS変数) */
+:root {
+  --beige: #EDE6DC;     /* 背景 */
+  --wood: #E1D6C6;      /* 両わきの板・棚板 */
+  --shelf: #D6C9B6;     /* 棚板の線 */
+  --cream: #F8F4EE;     /* マスやパネル */
+  --plate: #FBF8F3;     /* 看板・タブバー */
+  --purple: #5B4A6B;    /* 扉 */
+  --gold: #E2C47E;      /* 飾り・強調 */
+  --text: #2B2B2B;      /* 文字 */
+  --sub: #857A6F;       /* 控えめな文字 */
+  --red: #B5615B;       /* 日曜・削除 */
+  --blue: #5F7FB0;      /* 土曜 */
+}
+
 /* 余白の計算を分かりやすくする基本設定 */
 * {
   box-sizing: border-box;
 }
 
+/* hidden をつけた部品は、ほかの見た目の指定より優先して必ず隠す */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
-  background: #ffffff;
-  color: #222222;
+  min-height: 100vh;
+  color: var(--text);
   font-family: -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  /* ベージュの背景の両わきに、クローゼットの縦の板 */
+  background:
+    linear-gradient(to right,
+      var(--wood) 0 12px, var(--shelf) 12px 13px,
+      transparent 13px calc(100% - 13px),
+      var(--shelf) calc(100% - 13px) calc(100% - 12px), var(--wood) calc(100% - 12px))
+    var(--beige);
+  background-attachment: fixed;
 }
 
 /* 画面全体。スマホ幅を基準に、広い画面でも横に広がりすぎないようにする */
 .app {
   max-width: 480px;
   margin: 0 auto;
-  padding: 16px 12px;
+  padding: calc(16px + env(safe-area-inset-top)) 22px 16px;
 }
 
-/* 年月表示と前月・次月ボタンを横並びにする */
+/* タブバーに隠れないように、下に余白をとる */
+.closet {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* ---------- 看板(MY CLOSET と今日の日付) ---------- */
+.sign {
+  width: fit-content;
+  margin: 4px auto 18px;
+  padding: 10px 22px 8px;
+  border-radius: 4px;
+  background: var(--plate);
+  box-shadow: 0 2px 6px rgba(80, 60, 40, 0.15);
+  text-align: center;
+}
+
+.sign-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.sign-date {
+  margin: 2px 0 0;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+/* ---------- 月の切り替え ---------- */
 .calendar-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
-.calendar-header h1 {
+.calendar-header h2 {
+  min-width: 9em;
   margin: 0;
-  font-size: 20px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .nav-button {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 50%;
-  background: #f2f2f2;
-  font-size: 24px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
   cursor: pointer;
 }
 
+/* ---------- カレンダーのマス ---------- */
 /* 曜日の見出しと日付のマス目を、どちらも7列に並べる(CSS Grid) */
 .weekdays,
 .days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  column-gap: 4px;
   text-align: center;
 }
 
+.days {
+  row-gap: 12px; /* 段と段のあいだに棚板の線を引くすきま */
+}
+
 .weekdays {
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: #777777;
+  margin-bottom: 6px;
+  color: var(--sub);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 /* 日付1マス分(タップできるボタン) */
 .day {
-  aspect-ratio: 1 / 1.3; /* 少し縦長のマス(あとで写真を入れるため) */
-  padding: 4px 0 0;
+  position: relative;
+  aspect-ratio: 1 / 1.35; /* 縦長のマス(服の写真を入れるため) */
   border: none;
-  border-radius: 8px;
-  background: #f7f7f7;
-  color: inherit;
+  border-radius: 6px;
+  background: var(--cream);
+  color: var(--text);
   font-family: inherit;
-  font-size: 14px;
-  vertical-align: top;
   cursor: pointer;
+}
+
+/* マスの下に棚板の線(となりのマスの線とつながるように、すきまの分だけ左右にはみ出す) */
+.day::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -7px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--shelf);
+}
+
+/* 1日より前の空白マスは、棚板の線だけ残す */
+.day.empty {
+  background: none;
 }
 
 /* 上に日付の数字、その下に写真(または点)を縦に並べる */
@@ -75,8 +165,12 @@ button.day {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 3px 3px 3px;
-  overflow: hidden;
+  padding: 3px;
+}
+
+.day-number {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 /* マスの中の写真:残りのスペースいっぱいに表示 */
@@ -85,7 +179,7 @@ button.day {
   width: 100%;
   min-height: 0;
   object-fit: cover;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 /* 写真がなくメモだけの日の目印 */
@@ -94,37 +188,100 @@ button.day {
   height: 6px;
   margin-top: 4px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--gold);
 }
 
-/* 1日より前の空白マスは背景なし */
-.day.empty {
-  background: none;
-}
-
-/* 日曜は赤、土曜は青 */
+/* 日曜と土曜の文字色 */
 .sunday {
-  color: #d64545;
+  color: var(--red);
 }
 
 .saturday {
-  color: #3b6fd6;
+  color: var(--blue);
 }
 
-/* hidden をつけた部品は、ほかの見た目の指定より優先して必ず隠す */
-[hidden] {
-  display: none !important;
+button.day.sunday,
+button.day.saturday {
+  color: inherit;
+}
+
+button.day.sunday .day-number {
+  color: var(--red);
+}
+
+button.day.saturday .day-number {
+  color: var(--blue);
+}
+
+/* 今日のマス:金色の枠 */
+.day.today {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.day.today .day-number {
+  font-weight: 800;
+}
+
+/* ---------- 下部のタブバー ---------- */
+.tab-bar {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-around;
+  width: min(calc(100% - 32px), 440px);
+  height: 58px;
+  padding: 0 8px;
+  border-radius: 18px;
+  background: var(--plate);
+  box-shadow: 0 4px 16px rgba(80, 60, 40, 0.18);
+}
+
+.tab {
+  align-self: center;
+  width: 48px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tab svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* いま開いている画面のタブ */
+.tab.active {
+  background: var(--text);
+  color: var(--plate);
+}
+
+/* まだ画面がないタブ */
+.tab:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 /* ---------- 記録パネル ---------- */
 /* 後ろを暗くして、パネルを画面の下にくっつける */
 .sheet-backdrop {
   position: fixed;
+  z-index: 20;
   inset: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(40, 30, 50, 0.45);
 }
 
 .sheet {
@@ -132,9 +289,9 @@ button.day {
   max-width: 480px;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 16px 16px 24px;
-  border-radius: 16px 16px 0 0;
-  background: #ffffff;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--cream);
 }
 
 .sheet-header {
@@ -146,7 +303,11 @@ button.day {
 
 .sheet-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
+}
+
+.sheet .nav-button {
+  background: var(--beige);
 }
 
 /* 写真の枠(縦長) */
@@ -158,9 +319,10 @@ button.day {
   aspect-ratio: 3 / 4;
   margin: 0 auto 16px;
   overflow: hidden;
-  border: 2px dashed #cccccc;
+  border: 2px dashed var(--gold);
   border-radius: 12px;
-  color: #777777;
+  background: var(--plate);
+  color: var(--sub);
   font-size: 14px;
   cursor: pointer;
 }
@@ -180,10 +342,12 @@ button.day {
 
 .memo-label textarea {
   padding: 8px 12px;
-  border: 1px solid #cccccc;
+  border: 1px solid var(--shelf);
   border-radius: 8px;
+  background: #ffffff;
+  color: var(--text);
   font-family: inherit;
-  font-size: 16px;
+  font-size: 16px; /* 16px未満だとiPhoneで勝手に拡大されるため */
   resize: vertical;
 }
 
@@ -193,51 +357,16 @@ button.day {
   gap: 4px;
 }
 
-.text-button.danger {
-  margin-top: 12px;
-  color: #d64545;
-}
-
-/* ---------- ログイン画面 ---------- */
-.login {
-  padding-top: 80px;
-}
-
-.login-title {
-  margin: 0 0 32px;
-  text-align: center;
-  font-size: 28px;
-  letter-spacing: 0.1em;
-}
-
-.login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.login-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.login-form input {
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid #cccccc;
-  border-radius: 8px;
-  font-size: 16px; /* 16px未満だとiPhoneで勝手に拡大されるため */
-}
-
+/* ---------- ボタンとお知らせ(共通) ---------- */
 .primary-button {
   height: 48px;
   border: none;
-  border-radius: 8px;
-  background: #222222;
+  border-radius: 10px;
+  background: var(--purple);
   color: #ffffff;
+  font-family: inherit;
   font-size: 16px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -245,29 +374,151 @@ button.day {
   opacity: 0.5;
 }
 
+/* 金色のボタン(ログイン画面) */
+.primary-button.gold {
+  background: var(--gold);
+  color: #3A2E45;
+}
+
 /* エラーなどのお知らせ */
 .message {
   min-height: 1.5em;
   margin: 0;
-  color: #d64545;
+  color: var(--red);
   font-size: 14px;
 }
 
 /* ログアウトのような控えめなボタン */
 .text-button {
   display: block;
-  margin: 24px auto 0;
+  margin: 28px auto 0;
   border: none;
   background: none;
-  color: #777777;
-  font-size: 14px;
+  color: var(--sub);
+  font-family: inherit;
+  font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
 }
 
-/* 今日の日付の目印 */
-.day.today {
-  background: #222222;
-  color: #ffffff;
-  font-weight: bold;
+.text-button.danger {
+  margin-top: 12px;
+  color: var(--red);
+}
+
+/* ---------- ログイン画面(紫のクローゼットの扉) ---------- */
+.login-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #6E5C7E 0%, var(--purple) 55%, #463753 100%);
+}
+
+/* 観音開きの扉:左右2枚 */
+.door {
+  position: absolute;
+  inset: calc(20px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 6px;
+}
+
+.door-leaf {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.25);
+}
+
+/* 扉の中の、上下2つの飾りの枠 */
+.door-panel {
+  flex: 1;
+  border: 2px solid rgba(226, 196, 126, 0.65);
+  border-radius: 10px;
+}
+
+/* 扉のまん中の取っ手 */
+.door-knob {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #F6E3B0, var(--gold) 55%, #A88A4A);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.door-knob.left {
+  left: calc(50% - 22px);
+}
+
+.door-knob.right {
+  left: calc(50% + 8px);
+}
+
+/* 扉の上にのせる文字とログイン欄 */
+.login-content {
+  position: relative;
+  width: min(320px, calc(100% - 56px));
+  text-align: center;
+}
+
+.login-title {
+  margin: 0;
+  color: var(--gold);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.login-tagline {
+  margin: 4px 0 24px;
+  color: #EADFC6;
+  font-size: 14px;
+  font-style: italic;
+}
+
+/* 半透明のカード */
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid rgba(226, 196, 126, 0.5);
+  border-radius: 14px;
+  background: rgba(43, 32, 54, 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #F6EFE0;
+  text-align: left;
+}
+
+.login-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.login-card input {
+  height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text);
+  font-size: 16px; /* 16px未満だとiPhoneで勝手に拡大されるため */
+}
+
+.login-card .message {
+  color: #FFC2B8;
+  font-size: 13px;
 }

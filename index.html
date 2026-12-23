@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <!-- スマホの画面幅に合わせて表示する設定 -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- スマホの画面幅に合わせて表示する設定(viewport-fit=cover:iPhoneの画面のふちの余白を計算できるようにする) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MY CLOSET</title>
 
   <!-- ホーム画面に追加したときの名前・アイコン・開き方 -->
@@ -11,52 +11,86 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-title" content="MY CLOSET">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#EDE6DC">
 
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- ログイン画面(ログインしていないときだけ表示) -->
-  <main id="login-screen" class="app login" hidden>
-    <h1 class="login-title">MY CLOSET</h1>
-    <form id="login-form" class="login-form">
-      <label>
-        メールアドレス
-        <input id="login-email" type="email" autocomplete="email" required>
-      </label>
-      <label>
-        パスワード
-        <input id="login-password" type="password" autocomplete="current-password" required>
-      </label>
-      <button id="login-button" type="submit" class="primary-button">ログイン</button>
-      <p id="login-message" class="message" role="alert"></p>
-    </form>
+  <!-- ログイン画面(ログインしていないときだけ表示):紫のクローゼットの扉 -->
+  <main id="login-screen" class="login-screen" hidden>
+    <!-- 扉の絵(飾りなので読み上げない) -->
+    <div class="door" aria-hidden="true">
+      <div class="door-leaf"><span class="door-panel"></span><span class="door-panel"></span></div>
+      <div class="door-leaf"><span class="door-panel"></span><span class="door-panel"></span></div>
+      <span class="door-knob left"></span>
+      <span class="door-knob right"></span>
+    </div>
+
+    <div class="login-content">
+      <h1 class="login-title">MY CLOSET</h1>
+      <p class="login-tagline">Open your closet…</p>
+
+      <form id="login-form" class="login-card">
+        <label>
+          メールアドレス
+          <input id="login-email" type="email" autocomplete="email" required>
+        </label>
+        <label>
+          パスワード
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="login-button" type="submit" class="primary-button gold">ログイン</button>
+        <p id="login-message" class="message" role="alert"></p>
+      </form>
+    </div>
   </main>
 
   <!-- カレンダー画面(ログインしているときだけ表示) -->
-  <main id="calendar-screen" class="app" hidden>
-    <!-- 年月と、前月・次月のボタン -->
-    <header class="calendar-header">
-      <button id="prev-button" class="nav-button" aria-label="前の月">‹</button>
-      <h1 id="month-title"></h1>
-      <button id="next-button" class="nav-button" aria-label="次の月">›</button>
+  <main id="calendar-screen" class="app closet" hidden>
+    <!-- 看板:アプリ名と今日の日付 -->
+    <header class="sign">
+      <h1 class="sign-title">MY CLOSET</h1>
+      <p id="today-label" class="sign-date"></p>
     </header>
+
+    <!-- 年月と、前月・次月のボタン -->
+    <div class="calendar-header">
+      <button id="prev-button" class="nav-button" aria-label="前の月">‹</button>
+      <h2 id="month-title"></h2>
+      <button id="next-button" class="nav-button" aria-label="次の月">›</button>
+    </div>
 
     <!-- 曜日の見出し(日曜はじまり) -->
     <div class="weekdays">
-      <div class="sunday">日</div>
-      <div>月</div>
-      <div>火</div>
-      <div>水</div>
-      <div>木</div>
-      <div>金</div>
-      <div class="saturday">土</div>
+      <div class="sunday">SUN</div>
+      <div>MON</div>
+      <div>TUE</div>
+      <div>WED</div>
+      <div>THU</div>
+      <div>FRI</div>
+      <div class="saturday">SAT</div>
     </div>
 
     <!-- 日付のマス目はここに script.js が入れる -->
     <div id="calendar-days" class="days"></div>
 
     <button id="logout-button" class="text-button">ログアウト</button>
+
+    <!-- 下部のタブバー(ドレスとハンガーは、まだ画面がないので押せない) -->
+    <nav class="tab-bar" aria-label="画面の切り替え">
+      <button class="tab" disabled aria-label="コーデ(準備中)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3 9 7.5 5.5 20h13L15 7.5 14.5 3M9 7.5h6"/></svg>
+      </button>
+      <button class="tab active" aria-current="page" aria-label="カレンダー">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      </button>
+      <button class="tab" disabled aria-label="アイテム(準備中)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.5a2 2 0 1 1 2 2v1.8M12 9.3 3 16.5h18z"/></svg>
+      </button>
+      <button id="add-today-button" class="tab" aria-label="今日の記録">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </nav>
   </main>
 
   <!-- 記録パネル(日付をタップしたときに下から出てくる) -->

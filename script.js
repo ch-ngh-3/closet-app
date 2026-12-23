@@ -3,11 +3,24 @@ const monthTitle = document.getElementById("month-title");
 const calendarDays = document.getElementById("calendar-days");
 const prevButton = document.getElementById("prev-button");
 const nextButton = document.getElementById("next-button");
+const todayLabel = document.getElementById("today-label");
+const addTodayButton = document.getElementById("add-today-button");
+
+// 今日の日付。ホーム画面のアプリを開いたまま日付が変わることがあるので、あとで更新できるように let にする
+let today = new Date();
 
 // いま表示している年と月(月は 0=1月 〜 11=12月 で数えるのがJavaScriptの決まり)
-const today = new Date();
 let currentYear = today.getFullYear();
 let currentMonth = today.getMonth();
+
+// 看板に今日の日付を英語で出す(例:December 23, 2026)
+function showTodayLabel() {
+  todayLabel.textContent = today.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 // 年・月・日を、データベースで使う "2026-12-22" の形の文字にする
 function toDateString(year, month, date) {
@@ -20,7 +33,11 @@ let renderCount = 0; // 表示の順番を見分ける番号(素早く月を切�
 
 // 指定した年・月のカレンダーを表示する
 async function showMonth(year, month) {
-  monthTitle.textContent = `${year}年${month + 1}月`;
+  // 年月を英語で出す(例:December 2026)
+  monthTitle.textContent = new Date(year, month, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
   calendarDays.innerHTML = ""; // 前に表示していたマスを消す
   const cells = new Map(); // "2026-12-22" → その日のマス
 
@@ -99,5 +116,21 @@ function changeMonth(step) {
 prevButton.addEventListener("click", () => changeMonth(-1));
 nextButton.addEventListener("click", () => changeMonth(1));
 
+// タブバーの + :今日の記録パネルを開く
+addTodayButton.addEventListener("click", () => {
+  openRecordPanel(toDateString(today.getFullYear(), today.getMonth(), today.getDate())); // record.js にある
+});
+
+// アプリに戻ってきたときに日付が変わっていたら、今日の目印と看板の日付を新しくする
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  const now = new Date();
+  if (now.toDateString() === today.toDateString()) return;
+  today = now;
+  showTodayLabel();
+  refreshCalendar();
+});
+
 // 最初は今月を表示
+showTodayLabel();
 showMonth(currentYear, currentMonth);
